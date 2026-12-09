@@ -67,6 +67,18 @@
                 </div>
 
                 <!-- Pill Filter Kategori (otomatis terisi dari data menu) -->
+                 <form method="GET" action="/#katalog" class="flex items-center gap-2 w-full md:w-auto">
+    <input type="text" name="search" value="<%= typeof search !== 'undefined' ? search : '' %>"
+        placeholder="Cari menu..."
+        class="px-3.5 py-1.5 rounded-full text-xs bg-white border border-stone-300 text-stone-800 focus:outline-none focus:border-[#C84B28]">
+    <button type="submit"
+        class="px-3.5 py-1.5 rounded-full text-xs font-semibold bg-[#C84B28] text-white hover:bg-[#A93B1D] transition">
+        Cari
+    </button>
+    <% if (typeof search !== 'undefined' && search) { %>
+        <a href="/#katalog" class="text-xs text-stone-500 hover:text-stone-900 underline">Reset</a>
+    <% } %>
+</form>
                 <div id="category-filters" class="flex flex-wrap items-center gap-2">
                     <button type="button" data-filter="all"
                         class="filter-btn active px-3.5 py-1.5 rounded-full text-xs font-semibold bg-stone-900 text-white transition">
@@ -123,7 +135,7 @@
                             </button>
 
                             <div class="grid grid-cols-2 gap-2 pt-1 border-t border-stone-100">
-                                <button type="button" onclick="editProduct('<%= product.id %>', '<%= product.nama %>', '<%= product.harga %>', '<%= product.kategori %>', '<%= product.gambar %>')"
+                               <button type="button" onclick="editProductFromCard(this)"
                                     class="py-1.5 px-2.5 rounded-lg text-xs font-medium text-stone-600 bg-stone-100 hover:bg-amber-50 hover:text-amber-800 transition">
                                     Edit
                                 </button>
@@ -560,11 +572,12 @@
                     });
                 }
 
-                if (response.ok) {
-                    location.reload(); 
-                } else {
-                    alert('Gagal menyimpan data.');
-                }
+              const result = await response.json();
+            if (response.ok) {
+                location.reload();
+            } else {
+                alert(result.message || 'Gagal menyimpan data.');
+            }
             } catch (err) {
                 console.error('Error:', err);
             }
@@ -577,18 +590,19 @@ const gambarInput = document.getElementById('gambar');
             gambarPreview.src = gambarInput.value.trim() || '/image/download.webp';
         });
 
-        function editProduct(id, nama, harga, kategori, gambar) {
-            productIdInput.value = id;
-            document.getElementById('nama').value = nama;
-            document.getElementById('harga').value = harga;
-            document.getElementById('kategori').value = kategori;
-            gambarInput.value = gambar || '/image/download.webp';
-            gambarPreview.src = gambar || '/image/download.webp';
+        function editProductFromCard(btn) {
+    const card = btn.closest('.product-card');
+    productIdInput.value = card.dataset.id;
+    document.getElementById('nama').value = card.dataset.nama;
+    document.getElementById('harga').value = card.dataset.harga;
+    document.getElementById('kategori').value = card.dataset.category;
+    gambarInput.value = card.dataset.gambar || '/image/download.webp';
+    gambarPreview.src = card.dataset.gambar || '/image/download.webp';
 
-            formTitle.innerText = "Edit Menu";
-            submitBtn.innerText = "Perbarui Menu";
-            document.getElementById('kelola-menu').scrollIntoView({ behavior: 'smooth' });
-        }
+    formTitle.innerText = "Edit Menu";
+    submitBtn.innerText = "Perbarui Menu";
+    document.getElementById('kelola-menu').scrollIntoView({ behavior: 'smooth' });
+}
 
         async function deleteProduct(id) {
             if (confirm('Apakah kamu yakin ingin menghapus menu ini dari database?')) {

@@ -2,13 +2,34 @@ const productModel = require('../models/productModel');
 
 const isValidId = (id) => /^\d+$/.test(id);
 
+// Sanitasi input: hapus spasi berlebih di awal/akhir dan bersihkan tag HTML
+const sanitizeText = (value) => {
+    return String(value).trim().replace(/<[^>]*>/g, '');
+};
+
 const validateProduct = (body) => {
     const { nama, harga, kategori } = body;
-    if (!nama || !String(nama).trim() || !kategori || !String(kategori).trim()) {
+    if (typeof nama !== 'string' || typeof kategori !== 'string') {
+        return 'nama dan kategori harus berupa teks';
+    }
+    if (!nama.trim() || !kategori.trim()) {
         return 'nama dan kategori wajib diisi';
     }
-    if (harga === undefined || harga === null || harga === '' || isNaN(Number(harga)) || Number(harga) < 0) {
+    if (nama.trim().length > 100 || kategori.trim().length > 50) {
+        return 'nama atau kategori melebihi batas karakter';
+    }
+    if (
+        harga === undefined ||
+        harga === null ||
+        harga === '' ||
+        typeof harga === 'boolean' ||
+        isNaN(Number(harga)) ||
+        Number(harga) < 0
+    ) {
         return 'harga harus berupa angka yang valid';
+    }
+    if (Number(harga) > 100000000) {
+        return 'harga melebihi batas maksimal (Rp 100.000.000)';
     }
     return null;
 };
@@ -49,7 +70,13 @@ const createProduct = async (req, res) => {
         if (errorMsg) {
             return res.status(400).json({ message: errorMsg });
         }
-        const newId = await productModel.createProduct(req.body);
+        const cleanData = {
+            nama: sanitizeText(req.body.nama),
+            harga: Number(req.body.harga),
+            kategori: sanitizeText(req.body.kategori),
+            gambar: req.body.gambar ? String(req.body.gambar).trim() : '/image/download.webp'
+        };
+        const newId = await productModel.createProduct(cleanData);
         res.status(201).json({ message: 'Produk berhasil ditambahkan', id: newId });
     } catch (error) {
         console.error('ERROR SAAT INSERT:', error);
@@ -66,7 +93,13 @@ const updateProduct = async (req, res) => {
         if (errorMsg) {
             return res.status(400).json({ message: errorMsg });
         }
-        const updated = await productModel.updateProduct(req.params.id, req.body);
+        const cleanData = {
+            nama: sanitizeText(req.body.nama),
+            harga: Number(req.body.harga),
+            kategori: sanitizeText(req.body.kategori),
+            gambar: req.body.gambar ? String(req.body.gambar).trim() : '/image/download.webp'
+        };
+        const updated = await productModel.updateProduct(req.params.id, cleanData);
         if (updated === 0) {
             return res.status(404).json({ message: 'Produk tidak ditemukan' });
         }
