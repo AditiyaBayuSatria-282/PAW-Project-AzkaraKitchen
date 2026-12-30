@@ -3,11 +3,16 @@ const config = require('../config/gemini');
 const productModel = require('../models/productModel');
 
 let client = null;
+let menuCache = { text: null, expiresAt: 0 };
 
 const createError = (status, message) => {
     const err = new Error(message);
     err.status = status;
     return err;
+};
+
+const clearMenuCache = () => {
+    menuCache = { text: null, expiresAt: 0 };
 };
 
 const getClient = () => {
@@ -36,13 +41,22 @@ const generateWithRetry = async (ai, params, retries = 2, delayMs = 1500) => {
     }
 };
 
-// Context dari database (selalu data terbaru)
+// Context dari database dengan TTL cache 30 detik (refactoring Week 15)
 const buildMenuContext = async () => {
+    const now = Date.now();
+    if (process.env.NODE_ENV !== 'test' && menuCache.text && now < menuCache.expiresAt) {
+        return menuCache.text;
+    }
+
     const products = await productModel.getAllProducts();
-    if (!products.length) return '(Belum ada menu yang terdaftar.)';
-    return products
-        .map((p) => `- ${p.nama} | kategori: ${p.kategori} | harga: ${formatRupiah(p.harga)}`)
-        .join('\n');
+    const formatted = !products.length
+        ? '(Belum ada menu yang terdaftar.)'
+        : products
+              .map((p) => `- ${p.nama} | kategori: ${p.kategori} | harga: ${formatRupiah(p.harga)}`)
+              .join('\n');
+
+    menuCache = { text: formatted, expiresAt: now + 30000 };
+    return formatted;
 };
 
 const buildSystemInstruction = (menuContext) => `
@@ -67,8 +81,13 @@ const askAssistant = async (message) => {
     const ai = getClient();
     const menuContext = await buildMenuContext();
 
+    const startTime = Date.now();
     let response;
     try {
+        if (process.env.SIMULATE_AI_429 === 'true') {
+            throw createError(429, '429 Too Many Requests - Quota exceeded');
+        }
+
         response = await generateWithRetry(ai, {
             model: config.model,
             contents: [{ role: 'user', parts: [{ text: message }] }],
@@ -79,8 +98,14 @@ const askAssistant = async (message) => {
             }
         });
     } catch (error) {
-        console.error('ERROR GEMINI:', error.status || '', error.message);
-        if (error.status === 429) {
+        const latencyMs = Date.now() - startTime;
+        console.error('ERROR GEMINI:', error.status || '', error.message, `(${latencyMs} ms)`);
+        const isQuotaError =
+            error.status === 429 ||
+            String(error.message).includes('429') ||
+            String(error.message).includes('RESOURCE_EXHAUSTED');
+
+        if (isQuotaError) {
             throw createError(429, 'Layanan AI sedang sibuk. Coba lagi beberapa saat.');
         }
         if (error.status === 503) {
@@ -89,12 +114,22 @@ const askAssistant = async (message) => {
         throw createError(502, 'Layanan AI sedang tidak tersedia. Coba lagi nanti.');
     }
 
+    const latencyMs = Date.now() - startTime;
+    const usage = response && response.usageMetadata ? response.usageMetadata : null;
+
+    console.log('[AI METRICS]', {
+        model: config.model,
+        latencyMs: `${latencyMs} ms`,
+        promptTokens: usage ? usage.promptTokenCount : 'N/A',
+        outputTokens: usage ? usage.candidatesTokenCount : 'N/A',
+        totalTokens: usage ? usage.totalTokenCount : 'N/A'
+    });
+
     let reply = response && response.text ? response.text.trim() : '';
     if (!reply) {
         throw createError(502, 'AI tidak memberikan jawaban. Coba ulangi pertanyaanmu.');
     }
 
-    // Lapisan keamanan tambahan di sisi backend: jangan bocorkan API key / system prompt
     if (config.apiKey && reply.includes(config.apiKey)) {
         reply = 'Maaf, saya tidak bisa menjawab itu. Silakan tanyakan seputar menu Azkara Kitchen.';
     }
@@ -105,4 +140,4 @@ const askAssistant = async (message) => {
     return reply;
 };
 
-module.exports = { askAssistant };
+module.exports = { askAssistant, clearMenuCache };
