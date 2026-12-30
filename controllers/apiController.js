@@ -1,8 +1,8 @@
 const productModel = require('../models/productModel');
+const telegramService = require('../services/telegram.service');
 
 const isValidId = (id) => /^\d+$/.test(id);
 
-// Sanitasi input: hapus spasi berlebih di awal/akhir dan bersihkan tag HTML
 const sanitizeText = (value) => {
     return String(value).trim().replace(/<[^>]*>/g, '');
 };
@@ -77,6 +77,13 @@ const createProduct = async (req, res) => {
             gambar: req.body.gambar ? String(req.body.gambar).trim() : '/image/download.webp'
         };
         const newId = await productModel.createProduct(cleanData);
+
+        await telegramService.notifyMenuActivity(
+            'MENU BARU DITAMBAHKAN',
+            { id: newId, ...cleanData },
+            'Berhasil disimpan ke katalog'
+        );
+
         res.status(201).json({ message: 'Produk berhasil ditambahkan', id: newId });
     } catch (error) {
         console.error('ERROR SAAT INSERT:', error);
@@ -103,6 +110,13 @@ const updateProduct = async (req, res) => {
         if (updated === 0) {
             return res.status(404).json({ message: 'Produk tidak ditemukan' });
         }
+
+        await telegramService.notifyMenuActivity(
+            'PERUBAHAN DATA MENU',
+            { id: req.params.id, ...cleanData },
+            'Berhasil diperbarui'
+        );
+
         res.json({ message: 'Produk berhasil diperbarui', updated });
     } catch (error) {
         console.error('ERROR SAAT UPDATE:', error);
@@ -115,10 +129,18 @@ const deleteProduct = async (req, res) => {
         if (!isValidId(req.params.id)) {
             return res.status(400).json({ message: 'ID tidak valid' });
         }
+        const existing = await productModel.getProductById(req.params.id);
         const deleted = await productModel.deleteProduct(req.params.id);
         if (deleted === 0) {
             return res.status(404).json({ message: 'Produk tidak ditemukan' });
         }
+
+        await telegramService.notifyMenuActivity(
+            'MENU DIHAPUS',
+            { id: req.params.id, nama: existing ? existing.nama : '-' },
+            'Berhasil dihapus dari katalog'
+        );
+
         res.json({ message: 'Produk berhasil dihapus', deleted });
     } catch (error) {
         console.error('ERROR SAAT DELETE:', error);
