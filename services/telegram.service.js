@@ -1,10 +1,9 @@
 const telegramConfig = require('../config/telegram');
 const productModel = require('../models/productModel');
+const { formatRupiah } = require('../utils/formatter');
 
 let isPolling = false;
 let lastUpdateId = 0;
-
-const formatRupiah = (n) => 'Rp ' + Number(n).toLocaleString('id-ID');
 
 const isAdmin = (chatId) => {
     if (!telegramConfig.adminChatId) return false;
@@ -35,7 +34,11 @@ const sendMessage = async (chatId, text) => {
     });
 };
 
-// Mengirim pesan ke Telegram Admin dengan fault tolerance (tidak menggagalkan proses bisnis web)
+/**
+ * Mengirim pesan notifikasi ke akun Telegram Admin dengan penanganan error (fault-tolerant).
+ * @param {string} text - Isi pesan HTML yang akan dikirim ke admin.
+ * @returns {Promise<boolean>} Bernilai true jika terkirim, false jika dilewati atau gagal.
+ */
 const sendAdminNotification = async (text) => {
     if (process.env.NODE_ENV === 'test') return false;
     if (!telegramConfig.token || !telegramConfig.adminChatId) {
@@ -52,7 +55,13 @@ const sendAdminNotification = async (text) => {
     }
 };
 
-// Formatter notifikasi proses bisnis katalog menu
+/**
+ * Memformat dan mengirimkan laporan aktivitas perubahan katalog menu ke Telegram Admin.
+ * @param {string} title - Judul aktivitas notifikasi (misal: "MENU BARU DITAMBAHKAN").
+ * @param {Object} menuData - Objek data menu (id, nama, kategori, harga).
+ * @param {string} statusText - Keterangan status hasil operasi.
+ * @returns {Promise<boolean>} Status keberhasilan pengiriman notifikasi.
+ */
 const notifyMenuActivity = async (title, menuData, statusText) => {
     const waktu = new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' });
     const lines = [
@@ -92,7 +101,7 @@ const handleIncomingMessage = async (msg) => {
         return;
     }
 
-    // 2. Command /menu (Admin Only — mengambil data dari productModel)
+    // 2. Command /menu (Admin Only)
     if (/^\/menu(?:@\S+)?$/i.test(text)) {
         if (!isAdmin(chatId)) {
             await sendMessage(chatId, 'Akses ditolak. Perintah ini hanya untuk admin Azkara Kitchen.');
@@ -121,7 +130,7 @@ const handleIncomingMessage = async (msg) => {
         return;
     }
 
-    // 3. Command /cari <keyword> (Admin Only — memakai ulang searchProducts)
+    // 3. Command /cari <keyword> (Admin Only)
     const cariMatch = text.match(/^\/cari(?:@\S+)?(?:\s+(.+))?$/i);
     if (cariMatch) {
         if (!isAdmin(chatId)) {
@@ -160,7 +169,7 @@ const handleIncomingMessage = async (msg) => {
         return;
     }
 
-    // 4. Command /ringkasan (Admin Only — statistik katalog dari database)
+    // 4. Command /ringkasan (Admin Only)
     if (/^\/ringkasan(?:@\S+)?$/i.test(text)) {
         if (!isAdmin(chatId)) {
             await sendMessage(chatId, 'Akses ditolak. Perintah ini hanya untuk admin Azkara Kitchen.');
@@ -225,7 +234,7 @@ const startPollingLoop = async () => {
     }
 };
 
-// Inisialisasi Long Polling (memastikan hanya 1 proses polling aktif)
+// Inisialisasi Long Polling
 const initBot = () => {
     if (process.env.NODE_ENV === 'test') return false;
     if (!telegramConfig.token) {
