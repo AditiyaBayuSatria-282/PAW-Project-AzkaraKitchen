@@ -1,63 +1,77 @@
-# Azkara Kitchen — Sistem Katalog, Asisten AI & Bot Admin Telegram
+# Azkara Kitchen — Sistem Katalog Menu, Asisten AI & Bot Admin Telegram
 
-Aplikasi web manajemen katalog menu UMKM **Azkara Kitchen** berbasis **Node.js, Express, EJS, dan PostgreSQL**, terintegrasi dengan **Google Gemini AI** (`@google/genai`) untuk asisten pelanggan serta **Telegram Bot API** (Long Polling) untuk notifikasi otomatis dan perintah administratif.
+Aplikasi web manajemen katalog menu UMKM **Azkara Kitchen** berbasis **Node.js, Express, EJS, dan PostgreSQL**, terintegrasi dengan **Google Gemini AI** (`@google/genai`) untuk asisten pelanggan serta **Telegram Bot API** untuk notifikasi otomatis dan perintah administratif.
 
-## Arsitektur & Fitur Utama
-* **Katalog & Manajemen Menu:** Tampilan publik berbasis EJS (`views/`) dan REST API CRUD (`/api/produk`) dengan validasi serta sanitasi input.
-* **Asisten Pelanggan AI (`POST /api/chat`):** Mengambil konteks menu langsung dari PostgreSQL dengan *in-memory TTL cache* 30 detik, proteksi *prompt injection*, serta *auto-retry*.
-* **Integrasi Telegram Bot:** Mengirimkan notifikasi otomatis ke admin saat ada penambahan, perubahan, atau penghapusan menu, serta melayani perintah `/start`, `/menu`, `/cari`, dan `/ringkasan` melalui Long Polling.
-* **Observability & Kesiapan Produksi:** Dilengkapi header pelacakan `X-Request-Id`, logging terstruktur JSON (`logs/app.jsonl`), endpoint `/health`, `/ready`, `/api/metrics`, dan *graceful shutdown* (`SIGTERM`/`SIGINT`).
+## Identitas Pengembang
+* **Nama:** Aditiya Bayu Satria
+* **NIM:** 20240140282 (Kelas D)
 
-## Instalasi & Menjalankan Aplikasi
-1. Install seluruh dependensi secara deterministik:
+## Fitur Utama
+* **Katalog & Manajemen Menu:** Tampilan publik berbasis EJS dan REST API CRUD (`/api/produk`) untuk menambah, melihat, mengubah, dan menghapus menu.
+* **Asisten Pelanggan AI (`POST /api/chat`):** Chatbot berbasis Google Gemini yang menjawab pertanyaan menu/harga menggunakan konteks database (dengan *TTL cache* 30 detik) dan proteksi *prompt injection*.
+* **Integrasi Telegram Bot:** Notifikasi otomatis ke admin saat terjadi perubahan data menu dan perintah interaktif (`/start`, `/menu`, `/cari`, `/ringkasan`) via Long Polling.
+* **Monitoring & Request Logging:** Penyisipan `X-Request-Id`, logging JSON terstruktur (`logs/app.jsonl`), endpoint `/health`, `/ready`, `/api/metrics`, serta *graceful shutdown*.
+
+## Teknologi & Dependency
+* **Runtime & Framework:** Node.js, Express (`express`), EJS (`ejs`)
+* **Database:** PostgreSQL (`pg`)
+* **Integrasi Eksternal:** Google GenAI SDK (`@google/genai`), Telegram Bot API (`fetch` Long Polling)
+* **Konfigurasi & Testing:** `dotenv`, `vitest`, `supertest`
+
+## Struktur Folder Project
+```text
+PAW-Project-AzkaraKitchen/
+├── config/             # Konfigurasi database PostgreSQL, Gemini AI, dan Telegram
+├── controllers/        # Logika handler HTTP (webController, apiController, chat.controller)
+├── middlewares/        # Observability (X-Request-Id, JSON log, metrics) & validasi input
+├── models/             # Query database PostgreSQL (productModel.js)
+├── public/             # Aset statis (CSS, gambar, script frontend)
+├── routes/             # Definisi routing web, API produk, chat AI, dan ops (/health, /ready, /api/metrics)
+├── scripts/            # Script E2E runner, load testing, analisis log, dan check deploy
+├── services/           # Layanan integrasi eksternal (gemini.service.js, telegram.service.js)
+├── tests/              # Automated unit & integration test (Vitest + Supertest)
+├── tugas/              # Dokumentasi laporan praktikum mingguan
+├── utils/              # Fungsi utilitas bersama (formatter.js, sanitizer)
+├── views/              # Template tampilan EJS
+├── app.js              # Entry point server Express & graceful shutdown
+├── database.sql        # Skema tabel database PostgreSQL
+└── package.json        # Daftar dependency & script npm
+```
+
+## Instalasi & Konfigurasi Environment
+1. Pastikan **Node.js (v18+)** dan **PostgreSQL** sudah terpasang.
+2. Install seluruh dependency:
    ```bash
    npm ci
    ```
-2. Salin template `.env.example` menjadi `.env`:
-   * **Windows (PowerShell):**
-     ```powershell
-     Copy-Item .env.example .env
-     ```
-   * **Linux / macOS / Git Bash:**
-     ```bash
-     cp .env.example .env
-     ```
-3. Isi variabel berikut di dalam file `.env` sesuai konfigurasi lokal Anda:
-   * `PORT`: Port server lokal (default `5173`).
-   * `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`: Kredensial database PostgreSQL.
-   * `GEMINI_API_KEY` & `GEMINI_MODEL`: API key dan model Google Gemini (`gemini-3.5-flash-lite`).
-   * `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID`: Token bot dari `@BotFather` dan Chat ID admin dari `@userinfobot`.
-4. Jalankan server aplikasi:
+3. Buat database `azkara_kitchen` di PostgreSQL lalu impor skema tabel dari `database.sql`:
    ```bash
-   npm start
+   psql -U postgres -d azkara_kitchen -f database.sql
    ```
-   Aplikasi berjalan pada `http://localhost:5173`.
+4. Salin `.env.example` menjadi `.env`:
+   ```powershell
+   Copy-Item .env.example .env
+   ```
+5. Isi variabel berikut pada file `.env`:
+   * `PORT`: Port server aplikasi (default `5173`)
+   * `DB_HOST`, `DB_PORT`, `DB_USER`, `DB_PASSWORD`, `DB_NAME`: Kredensial koneksi PostgreSQL
+   * `GEMINI_API_KEY` & `GEMINI_MODEL`: API key Google AI Studio dan model (`gemini-3.5-flash-lite`)
+   * `TELEGRAM_BOT_TOKEN` & `TELEGRAM_CHAT_ID`: Token bot dari `@BotFather` dan Chat ID admin dari `@userinfobot`
+
+## Menjalankan Aplikasi & Pengujian
+* **Menjalankan server:** `npm start` (akses di `http://localhost:5173`)
+* **Unit & Integration Test:** `npm test` (36 test Vitest)
+* **End-to-End Test:** `npm run test:e2e`
+* **Uji Beban (Load Testing):** `npm run uji:beban`
+* **Analisis Log JSON:** `npm run analisis:log`
+* **Cek Kesiapan Deployment:** `npm run cek:deploy:lengkap`
 
 ## Daftar Endpoint Utama
 | Method | Endpoint | Keterangan |
 | :--- | :--- | :--- |
 | `GET` | `/` | Halaman utama katalog menu & antarmuka chat AI |
-| `GET` | `/health` | *Liveness probe* (memastikan proses server aktif tanpa menyentuh database) |
-| `GET` | `/ready` | *Readiness probe* (memvalidasi konfigurasi `.env` dan koneksi PostgreSQL) |
-| `GET` | `/api/metrics` | Metrik performa server (`p50`, `p95`, `p99`, galat `5xx`, memori, statistik per rute) |
-| `GET` | `/api/produk` | Mengambil seluruh daftar menu dari database |
-| `POST` | `/api/produk` | Menambah menu baru & mengirim notifikasi otomatis ke Telegram admin |
-| `PUT` | `/api/produk/:id` | Memperbarui data menu & mengirim notifikasi ke Telegram admin |
-| `DELETE` | `/api/produk/:id` | Menghapus menu & mengirim notifikasi ke Telegram admin |
-| `POST` | `/api/chat` | Mengirim pertanyaan ke asisten AI Azkara Kitchen |
-
-## Pengujian, Monitoring & Pemeriksaan Deployment
-* `npm test` — Menjalankan 36 unit & integration test menggunakan Vitest.
-* `npm run test:e2e` — Menjalankan pengujian *end-to-end* terhadap proses server asli dan verifikasi *graceful shutdown*.
-* `npm run uji:beban` — Mengirim 100 request konkuren dan mengevaluasi target latensi `p95 < 200 ms`.
-* `npm run analisis:log` — Menganalisis distribusi status HTTP, galat `5xx`, dan rute terlambat dari `logs/app.jsonl`.
-* `npm run cek:deploy:lengkap` — Memeriksa kelengkapan dependensi, keamanan `.gitignore`, konfigurasi `.env`, dokumentasi, dan regression test sebelum deployment.
-* `npm run demo:web3` — Simulasi lokal perbandingan arsitektur Client–Server dengan Blockchain & Smart Contract (`revert`).
-
-## Prosedur Operasional Deployment (Backup, Monitoring & Rollback)
-* **Backup Database:** Lakukan pencadangan database PostgreSQL sebelum deployment atau perubahan skema menggunakan perintah:
-  ```bash
-  pg_dump -U postgres -d azkara_kitchen -F c -f backup_azkara.dump
-  ```
-* **Monitoring Produksi:** Pantau `/health` dan `/ready` secara berkala serta periksa `/api/metrics` untuk memastikan jumlah `errors5xx` tetap `0` dan latensi `p95` berada di bawah batas toleransi.
-* **Rollback:** Apabila rilis terbaru menimbulkan gangguan di produksi, kembalikan kode ke versi stabil sebelumnya dengan `git revert HEAD` (atau `git checkout <commit_stabil>`), jalankan `npm ci`, dan restart layanan server.
+| `GET` | `/health` | *Liveness check* status proses server |
+| `GET` | `/ready` | *Readiness check* kesiapan konfigurasi `.env` & database PostgreSQL |
+| `GET` | `/api/metrics` | Ringkasan metrik performa (`p50`, `p95`, `p99`, galat `5xx`, memori) |
+| `GET / POST / PUT / DELETE` | `/api/produk` | Operasi CRUD katalog menu |
+| `POST` | `/api/chat` | Endpoint asisten chatbot AI Azkara Kitchen |
